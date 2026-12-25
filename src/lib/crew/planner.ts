@@ -93,6 +93,10 @@ function yearShare(m: Member, services: Service[]): number {
  *
  * "reroute" keeps the current plan and moves only what it must: it takes out
  * anyone who can no longer serve, fills the gaps, then evens out the year.
+ * Overnights are shared equally first. Mornings then even out everyone's total,
+ * so people who only do mornings take more of them than people who also do
+ * overnights.
+ *
  * People move to dates after the change; earlier dates are only touched when
  * the year cannot be levelled without them.
  * "fresh" throws away the unfrozen services first.
@@ -149,6 +153,19 @@ export function planYear(
       }
     });
 
+    /** Overnights each person already has when the mornings are shared out. */
+    const before = new Map<string, number>(members.map((m) => [m.id, 0]));
+    if (shift === "morning") {
+      for (const s of services) {
+        for (const c of s.crew) {
+          if (c.shift !== "overnight" || !c.attended || !before.has(c.memberId))
+            continue;
+          before.set(c.memberId, before.get(c.memberId)! + 1);
+          counts.set(c.memberId, counts.get(c.memberId)! + 1);
+        }
+      }
+    }
+
     const add = (i: number, unitId: string, id: string) => {
       services[i].crew.push({
         memberId: id,
@@ -185,10 +202,44 @@ export function planYear(
         (m) =>
           m.active && m.shifts.includes(shift) && m.unitIds.includes(unit.id),
       );
+    /**
+     * The total a full-year person should reach. Someone whose overnights
+     * already pass it gets no mornings, and the others share what is left.
+     */
+    const levelFor = (pool: Member[], slots: number) => {
+      const ratio = (m: Member) => before.get(m.id)! / share.get(m.id)!;
+      let level = 0;
+      let shares = 0;
+      let done = 0;
+      for (const m of pool
+        .filter((p) => share.get(p.id)! > 0)
+        .sort((a, b) => ratio(a) - ratio(b))) {
+        if (shares > 0 && ratio(m) >= level) break;
+        shares += share.get(m.id)!;
+        done += before.get(m.id)!;
+        level = (slots + done) / shares;
+      }
+      return level;
+    };
     const deviation = (pool: Member[], slots: number) => {
-      const shares = pool.reduce((n, m) => n + share.get(m.id)!, 0);
-      const perShare = shares > 0 ? slots / shares : 0;
-      return (id: string) => counts.get(id)! - perShare * share.get(id)!;
+      const level = levelFor(pool, slots);
+      return (id: string) => counts.get(id)! - level * share.get(id)!;
+    };
+    /** Like deviation, but compares with where the person should be by service i. */
+    const pace = (pool: Member[], slots: number) => {
+      const level = levelFor(pool, slots);
+      const joined = new Map(
+        pool.map((m) => [
+          m.id,
+          services.filter((s) => s.date < m.joinedOn).length,
+        ]),
+      );
+      return (id: string, i: number) => {
+        const target = Math.max(0, level * share.get(id)! - before.get(id)!);
+        const skipped = joined.get(id)!;
+        const progress = (i + 1 - skipped) / (services.length - skipped);
+        return counts.get(id)! - before.get(id)! - target * progress;
+      };
     };
 
     // ── Fill ────────────────────────────────────────────────────────────────
@@ -198,7 +249,12 @@ export function planYear(
           if (isShiftOff(s, shift)) return n;
           return n + unit.crew[s.kind][shift].max;
         }, 0);
-        return [unit.id, deviation(poolOf(unit), slots)];
+        const pool = poolOf(unit);
+        // A new plan fills the year in order; a reroute fills gaps in a full year.
+        return [
+          unit.id,
+          mode === "fresh" ? pace(pool, slots) : deviation(pool, slots),
+        ];
       }),
     );
 
@@ -219,7 +275,7 @@ export function planYear(
               ),
           );
         const rank = (a: Member, b: Member) => {
-          const gap = dev(a.id) - dev(b.id);
+          const gap = dev(a.id, i) - dev(b.id, i);
           if (Math.abs(gap) > EPS) return gap;
           const preferred = TIE_BREAK_GENDER[shift];
           return (
@@ -286,7 +342,10 @@ export function planYear(
     // ── Even out ────────────────────────────────────────────────────────────
     for (const unit of activeUnits) {
       const pool = poolOf(unit);
-      const slots = pool.reduce((n, m) => n + counts.get(m.id)!, 0);
+      const slots = pool.reduce(
+        (n, m) => n + counts.get(m.id)! - before.get(m.id)!,
+        0,
+      );
       const dev = deviation(pool, slots);
       /** Which services each person could work, looked up many times below. */
       const able = new Map(
@@ -453,6 +512,8 @@ export function diffPlans(before: Service[], after: Service[]): ServiceChange[] 
 
 export interface BalanceEntry {
   member: Member;
+  /** The part of the total that was, or will be, overnight. */
+  overnight: number;
   /** Shifts already worked. No-shows are not included. */
   served: number;
   upcoming: number;
@@ -460,13 +521,18 @@ export interface BalanceEntry {
   total: number;
 }
 
+export type BalanceView = "total" | Shift;
+
 export interface Balance {
   unit: Unit;
-  shift: Shift;
+  view: BalanceView;
   entries: BalanceEntry[];
   /**
    * Busiest minus quietest, among people on the team all year. People who also
    * serve in another unit are left out: they cannot match two averages at once.
+   * Overnight-only people are left out of the total, because only extra
+   * overnights could raise theirs. Always 0 for mornings, which are uneven on
+   * purpose: they are what levels the total.
    */
   spread: number;
 }
@@ -480,24 +546,27 @@ export function buildBalance(
   return units
     .filter((u) => u.active)
     .flatMap((unit) =>
-      SHIFTS.map((shift) => {
+      (["total", ...SHIFTS] as const).map((view) => {
         const entries = members
           .filter(
             (m) =>
               m.active &&
               m.unitIds.includes(unit.id) &&
-              m.shifts.includes(shift),
+              (view === "total" || m.shifts.includes(view)),
           )
           .map((member) => {
-            const e = { member, served: 0, upcoming: 0, missed: 0, total: 0 };
+            const e = { member, overnight: 0, served: 0, upcoming: 0, missed: 0, total: 0 };
             for (const s of services) {
               const slot = s.crew.find(
-                (c) => c.memberId === member.id && c.shift === shift,
+                (c) =>
+                  c.memberId === member.id &&
+                  (view === "total" || c.shift === view),
               );
               if (!slot) continue;
               if (!slot.attended) e.missed++;
               else if (hasStarted(s, today)) e.served++;
               else e.upcoming++;
+              if (slot.attended && slot.shift === "overnight") e.overnight++;
             }
             e.total = e.served + e.upcoming;
             return e;
@@ -513,14 +582,15 @@ export function buildBalance(
           .filter(
             (e) =>
               yearShare(e.member, services) === 1 &&
+              (view !== "total" || e.member.shifts.includes("morning")) &&
               e.member.unitIds.filter((id) => activeIds.has(id)).length === 1,
           )
           .map((e) => e.total);
         return {
           unit,
-          shift,
+          view,
           entries,
-          spread: fullYear.length
+          spread: fullYear.length && view !== "morning"
             ? Math.max(...fullYear) - Math.min(...fullYear)
             : 0,
         };
