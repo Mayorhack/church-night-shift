@@ -109,7 +109,7 @@ export function MemberPanel({
               ))}
           </div>
         </Field>
-        <Field label="Preferred shifts" hint="Shifts are shared equally among everyone who picks them.">
+        <Field label="Preferred shifts" hint="Overnights are shared equally among everyone who picks them. Mornings then even out everyone's total.">
           <div className="grid grid-cols-2 gap-2">
             {SHIFTS.map((shift) => (
               <Choice

@@ -490,7 +490,8 @@ function Picker({
   const worksIn = (i: number, id: string) =>
     services[i]?.crew.some((c) => c.memberId === id && c.shift === shift) ?? false;
   const balance = buildBalance(services, units, members, today).find(
-    (b) => b.unit.id === unit.id && b.shift === shift,
+    (b) =>
+      b.unit.id === unit.id && b.view === (shift === "overnight" ? "overnight" : "total"),
   );
   const candidates = (balance?.entries ?? [])
     .filter(
@@ -544,7 +545,7 @@ function Picker({
                     </span>
                   )}
                 </span>
-                <span className="text-sm text-muted-foreground">{c.total} this year</span>
+                <span className="text-sm text-muted-foreground">{c.total} {shift === "overnight" ? "overnights" : "in total"}</span>
               </button>
             </li>
           ))}

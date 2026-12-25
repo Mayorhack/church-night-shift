@@ -28,7 +28,7 @@ describe("a year of random changes", () => {
       expectValid(s, team);
       expect(findProblems(s, [sound, light], team, TODAY)).toEqual([]);
       expect(spread(s, [sound, light], team, "overnight")).toBeLessThanOrEqual(1);
-      expect(spread(s, [sound, light], team, "morning")).toBeLessThanOrEqual(1);
+      expect(spread(s, [sound, light], team, "total")).toBeLessThanOrEqual(1);
     }
   });
 });

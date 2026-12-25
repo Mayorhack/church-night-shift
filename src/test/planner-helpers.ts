@@ -1,5 +1,5 @@
 import { expect } from "vitest";
-import { buildBalance, buildYear, canServe, isShiftOff } from "@/lib/crew/planner";
+import { buildBalance, buildYear, canServe, isShiftOff, type BalanceView } from "@/lib/crew/planner";
 import type { Member, Service, Shift, Unit } from "@/lib/crew/types";
 
 export const TODAY = "2026-12-25";
@@ -34,9 +34,9 @@ export const people = (count: number, over: (i: number) => Partial<Member> = () 
 export const sound = unit("sound", size(5, 6, 2, 2));
 export const year = () => buildYear("2027-01-01", id);
 
-export function spread(s: Service[], units: Unit[], m: Member[], shift: Shift, today = TODAY) {
+export function spread(s: Service[], units: Unit[], m: Member[], view: BalanceView, today = TODAY) {
   return Math.max(
-    ...buildBalance(s, units, m, today).filter((b) => b.shift === shift).map((b) => b.spread),
+    ...buildBalance(s, units, m, today).filter((b) => b.view === view).map((b) => b.spread),
   );
 }
 export function longestRun(services: Service[], m: Member, shift: Shift) {

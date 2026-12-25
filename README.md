@@ -39,7 +39,9 @@ The rules live in `src/lib/crew/planner.ts`:
 - In a unit that runs positions (Sound), someone leads cables at setup and at setdown, and the morning
   crew moves one position along after each session. See `src/lib/crew/duties.ts`.
 - Each calendar year starts from zero. Dec 31 is the crossover service, with its own crew sizes.
-- Overnight and morning are balanced separately, within each unit, among the people who chose them.
+- Within each unit, overnights are shared equally among the people who chose them. Mornings then level
+  everyone's combined total, so people who only do mornings take more of them. Someone who only does
+  overnights gets the same number of overnights as everyone else and no mornings.
 - Gender only breaks ties. No-shows earn no credit. People who join mid-year get a smaller share.
 - Rerouting never changes locked services or ones that have started, and uses dates after the
   change before earlier ones.

@@ -2,10 +2,11 @@ import { useMemo, useState } from "react";
 import { TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useCrew, type Proposal } from "@/contexts/CrewContext";
-import { buildBalance, diffPlans, findProblems } from "@/lib/crew/planner";
-import { fmt, plural, SHIFT_LABEL, serviceDay } from "@/lib/crew/format";
+import { buildBalance, diffPlans, findProblems, type Balance } from "@/lib/crew/planner";
+import { fmt, plural, SHIFT_LABEL, serviceDay, VIEW_LABEL } from "@/lib/crew/format";
 import type { Slot } from "@/lib/crew/types";
-import { Panel, ShiftIcon, ShiftTag } from "./bits";
+import { cn } from "@/lib/utils";
+import { Panel, ShiftTag } from "./bits";
 
 const FIRST = 8;
 
@@ -47,6 +48,9 @@ function Preview({
       </span>
     ));
   const moves = changes.reduce((n, c) => n + Math.max(c.added.length, c.removed.length), 0);
+  const oneUnit = units.filter((u) => u.active).length === 1;
+  const label = (b: Balance) =>
+    oneUnit ? VIEW_LABEL[b.view] : `${b.unit.label} ${VIEW_LABEL[b.view].toLowerCase()}`;
   const uneven = balances.filter((b) => b.spread > 1);
 
   const save = async () => {
@@ -109,11 +113,8 @@ function Preview({
               const low = Math.min(...totals);
               const high = Math.max(...totals);
               return (
-                <li key={b.unit.id + b.shift} className="flex items-center gap-3 px-4 py-2.5 text-sm">
-                  <ShiftIcon shift={b.shift} />
-                  <span className="flex-1">
-                    {b.unit.label} {SHIFT_LABEL[b.shift].toLowerCase()}
-                  </span>
+                <li key={b.unit.id + b.view} className="flex items-center gap-3 px-4 py-2.5 text-sm">
+                  <span className={cn("flex-1", b.view === "total" && "font-bold")}>{label(b)}</span>
                   <span className="font-bold tabular-nums">
                     {low === high ? low : `${low} to ${high}`}
                   </span>
@@ -125,9 +126,9 @@ function Preview({
             <p className="mt-2 text-sm text-muted-foreground">
               Not fully level:{" "}
               {uneven
-                .map((b) => `${b.unit.label} ${SHIFT_LABEL[b.shift].toLowerCase()}`)
+                .map(label)
                 .join(", ")}
-              . Time away, locked services or too few people can prevent an equal share.
+              . Time away, locked services or the mix of people can prevent an equal share.
             </p>
           )}
         </section>

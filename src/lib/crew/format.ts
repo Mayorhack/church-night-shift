@@ -1,9 +1,16 @@
+import type { BalanceView } from "./planner";
 import { addDays, format, parseISO } from "date-fns";
 import type { Service, Shift } from "./types";
 
 export const todayIso = () => format(new Date(), "yyyy-MM-dd");
 export const fmt = (date: string, pattern = "EEE, MMM d") =>
   format(parseISO(date), pattern);
+export const VIEW_LABEL: Record<BalanceView, string> = {
+  total: "Total",
+  overnight: "Overnight",
+  morning: "Morning",
+};
+
 export const SHIFT_LABEL: Record<Shift, string> = {
   overnight: "Overnight",
   morning: "Morning",

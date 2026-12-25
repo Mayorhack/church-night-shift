@@ -23,7 +23,7 @@ describe("fresh plan", () => {
     const s = planYear(year(), [sound], m, TODAY, "fresh");
     expectValid(s, m);
     expect(spread(s, [sound], m, "overnight")).toBeLessThanOrEqual(1);
-    expect(spread(s, [sound], m, "morning")).toBeLessThanOrEqual(1);
+    expect(spread(s, [sound], m, "total")).toBeLessThanOrEqual(1);
     expect(findProblems(s, [sound], m, TODAY)).toEqual([]);
   });
   it("gives everyone a week off between overnights when there are enough people", () => {
@@ -43,7 +43,73 @@ describe("fresh plan", () => {
     const s = planYear(year(), [sound], m, TODAY, "fresh");
     expectValid(s, m);
     expect(spread(s, [sound], m, "overnight")).toBeLessThanOrEqual(1);
-    expect(spread(s, [sound], m, "morning")).toBeLessThanOrEqual(1);
+    expect(spread(s, [sound], m, "total")).toBeLessThanOrEqual(1);
+  });
+  describe("18 people who do both and 10 who only do mornings", () => {
+    const team = people(28, (i) => (i < 18 ? {} : { shifts: ["morning"] }));
+    const u = unit("sound", size(5, 6, 4, 4));
+    const s = planYear(year(), [u], team, TODAY, "fresh");
+    const levelled = (plan: typeof s, m = team) => {
+      expectValid(plan, m);
+      expect(findProblems(plan, [u], m, TODAY)).toEqual([]);
+      expect(spread(plan, [u], m, "overnight")).toBeLessThanOrEqual(1);
+      expect(spread(plan, [u], m, "total")).toBeLessThanOrEqual(1);
+    };
+    it("gives everyone the same total", () => {
+      levelled(s);
+      const total = buildBalance(s, [u], team, TODAY).find((b) => b.view === "total")!;
+      for (const e of total.entries) expect([18, 19]).toContain(e.total);
+      for (const p of team) expect(longestRun(s, p, "morning")).toBe(1);
+    });
+    it("seldom puts a morning in the week right after an overnight", () => {
+      const tired = s.slice(1).flatMap((x, i) =>
+        x.crew.filter(
+          (c) =>
+            c.shift === "morning" &&
+            s[i].crew.some((d) => d.memberId === c.memberId && d.shift === "overnight"),
+        ),
+      );
+      expect(tired.length).toBeLessThanOrEqual(4);
+    });
+    it("is level among people who do both when two people only do mornings", () => {
+      const small = people(14, (i) => (i < 12 ? {} : { shifts: ["morning"] }));
+      const plan = planYear(year(), [u], small, TODAY, "fresh");
+      expectValid(plan, small);
+      expect(findProblems(plan, [u], small, TODAY)).toEqual([]);
+      const totals = buildBalance(plan, [u], small, TODAY)
+        .find((b) => b.view === "total")!
+        .entries.filter((e) => e.member.shifts.length === 2)
+        .map((e) => e.total);
+      expect(Math.max(...totals) - Math.min(...totals)).toBeLessThanOrEqual(2);
+    });
+    it("spreads the overnight crew's mornings over the year", () => {
+      const both = (from: number, to: number) =>
+        s.slice(from, to).flatMap((x) =>
+          x.crew.filter((c) => c.shift === "morning" && Number(c.memberId.slice(1)) < 18),
+        ).length;
+      expect(Math.abs(both(0, 26) - both(27, 53))).toBeLessThanOrEqual(8);
+    });
+    it("stays level after cancellations and time away", () => {
+      const edited = structuredClone(s);
+      edited[10].overnightOff = true;
+      edited[22].morningOff = true;
+      const away = team.map((p) =>
+        p.id === "p20" ? { ...p, timeOff: [{ from: "2027-06-01", to: "2027-07-31" }] } : p,
+      );
+      levelled(planYear(edited, [u], away, TODAY, "reroute"), away);
+    });
+    it("levels a plan that was saved under the old rule", () => {
+      const old = structuredClone(s);
+      for (const [i, x] of old.entries()) {
+        const nights = new Set(x.crew.filter((c) => c.shift === "overnight").map((c) => c.memberId));
+        const free = team.filter((p) => !nights.has(p.id));
+        x.crew
+          .filter((c) => c.shift === "morning")
+          .forEach((c, k) => (c.memberId = free[(i * 4 + k) % free.length].id));
+      }
+      expect(spread(old, [u], team, "total")).toBeGreaterThan(5);
+      levelled(planYear(old, [u], team, TODAY, "reroute"));
+    });
   });
   it("uses the crossover crew size on Dec 31", () => {
     const u = unit("sound", size(5, 6, 2, 2), size(8, 8, 3, 3));
@@ -63,7 +129,7 @@ describe("fresh plan", () => {
   it("gives a mid-year joiner a proportional share", () => {
     const m = people(14, (i) => (i === 0 ? { joinedOn: "2027-07-02" } : {}));
     const s = planYear(year(), [sound], m, TODAY, "fresh");
-    const b = buildBalance(s, [sound], m, TODAY).find((x) => x.shift === "overnight")!;
+    const b = buildBalance(s, [sound], m, TODAY).find((x) => x.view === "overnight")!;
     const joiner = b.entries.find((e) => e.member.id === "p0")!.total;
     const other = b.entries.find((e) => e.member.id === "p1")!.total;
     expect(Math.abs(joiner - other / 2)).toBeLessThanOrEqual(1.5);
@@ -87,7 +153,8 @@ describe("reroute", () => {
       const s = planYear(edited, [sound], m, TODAY, "reroute");
       expectValid(s, m);
       expect(s[4].crew.some((c) => c.shift === shift)).toBe(false);
-      expect(spread(s, [sound], m, shift)).toBeLessThanOrEqual(1);
+      expect(spread(s, [sound], m, "overnight")).toBeLessThanOrEqual(1);
+      expect(spread(s, [sound], m, "total")).toBeLessThanOrEqual(1);
       expect(findProblems(s, [sound], m, TODAY)).toEqual([]);
     },
   );
@@ -115,7 +182,7 @@ describe("reroute", () => {
     const s = planYear(base, [sound], away, TODAY, "reroute");
     expectValid(s, away);
     expect(spread(s, [sound], away, "overnight")).toBeLessThanOrEqual(1);
-    expect(spread(s, [sound], away, "morning")).toBeLessThanOrEqual(1);
+    expect(spread(s, [sound], away, "total")).toBeLessThanOrEqual(1);
   });
 
   it("never touches locked or started services", () => {

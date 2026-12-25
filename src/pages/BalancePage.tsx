@@ -4,20 +4,19 @@ import { Button } from "@/components/ui/button";
 import { Chips, Empty, PageTitle } from "@/components/crew/bits";
 import { useCrew } from "@/contexts/CrewContext";
 import { balanceCsv, downloadText } from "@/lib/crew/export";
-import { SHIFT_LABEL } from "@/lib/crew/format";
-import { buildBalance } from "@/lib/crew/planner";
-import type { Shift } from "@/lib/crew/types";
+import { VIEW_LABEL } from "@/lib/crew/format";
+import { buildBalance, type BalanceView } from "@/lib/crew/planner";
 import { cn } from "@/lib/utils";
 
 export default function BalancePage() {
   const { services, units, members, today, year } = useCrew();
-  const [shift, setShift] = useState<Shift>("overnight");
+  const [view, setView] = useState<BalanceView>("total");
   const balances = useMemo(
     () => buildBalance(services, units, members, today),
     [services, units, members, today],
   );
-  const shown = balances.filter((b) => b.shift === shift && b.entries.length > 0);
-  const night = shift === "overnight";
+  const shown = balances.filter((b) => b.view === view && b.entries.length > 0);
+  const night = view !== "morning";
 
   if (services.length === 0) {
     return (
@@ -43,14 +42,14 @@ export default function BalancePage() {
           </Button>
         }
       />
-      <Chips<Shift>
+      <Chips<BalanceView>
         label="Shift"
-        value={shift}
-        onChange={setShift}
-        options={[
-          { value: "overnight", label: SHIFT_LABEL.overnight },
-          { value: "morning", label: SHIFT_LABEL.morning },
-        ]}
+        value={view}
+        onChange={setView}
+        options={(["total", "overnight", "morning"] as const).map((v) => ({
+          value: v,
+          label: VIEW_LABEL[v],
+        }))}
       />
       <p className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
         <span className="flex items-center gap-2">
@@ -69,14 +68,16 @@ export default function BalancePage() {
             <section key={b.unit.id} className="rounded-2xl border bg-card p-4">
               <h2 className="flex items-baseline justify-between gap-3 font-extrabold">
                 {b.unit.label}
-                <span
-                  className={cn(
-                    "text-sm font-semibold",
-                    b.spread <= 1 ? "text-success" : "text-dawn-strong",
-                  )}
-                >
-                  {b.spread <= 1 ? "Equal" : `${b.spread} shifts apart`}
-                </span>
+                {view !== "morning" && (
+                  <span
+                    className={cn(
+                      "text-sm font-semibold",
+                      b.spread <= 1 ? "text-success" : "text-dawn-strong",
+                    )}
+                  >
+                    {b.spread <= 1 ? "Equal" : `${b.spread} shifts apart`}
+                  </span>
+                )}
               </h2>
               <ul className="mt-3 space-y-3">
                 {b.entries.map((e) => (
@@ -90,6 +91,11 @@ export default function BalancePage() {
                         {e.served} served, <span className="font-bold text-foreground">{e.total} total</span>
                       </span>
                     </div>
+                    {view === "total" && (
+                      <p className="text-muted-foreground">
+                        {e.overnight} overnight, {e.total - e.overnight} morning
+                      </p>
+                    )}
                     <div className="mt-1 flex h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
                       <div
                         className={night ? "bg-primary" : "bg-dawn-strong"}
@@ -108,6 +114,11 @@ export default function BalancePage() {
         })}
       </div>
       <p className="text-sm text-muted-foreground">
+        {view === "morning"
+          ? "Mornings are uneven on purpose: people with fewer overnights do more of them, so totals come out equal. "
+          : view === "total"
+            ? "People who only do overnights are left out of “Equal”, because they can't take mornings. If someone who only does mornings is still behind, they are already serving about every other week, or there aren't enough mornings to go round. "
+            : ""}
         Missed shifts don't count. “Equal” compares people who are on the team all year and serve in
         one unit only.
       </p>

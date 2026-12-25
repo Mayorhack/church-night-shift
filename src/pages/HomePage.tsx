@@ -129,7 +129,7 @@ export default function HomePage() {
           </span>
           <span className="text-sm text-muted-foreground">
             {level
-              ? "Within each unit, full-year totals are at most one shift apart."
+              ? "Full-year totals are at most one shift apart."
               : "See who is ahead and who is behind."}
           </span>
         </span>

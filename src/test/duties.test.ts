@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   assignDuties, cableLead, crewOf, holder, operators, POSITIONS, positionsFor, SESSIONS,
 } from "@/lib/crew/duties";
-import { findProblems, planYear } from "@/lib/crew/planner";
+import { buildBalance, findProblems, planYear } from "@/lib/crew/planner";
 import type { Service } from "@/lib/crew/types";
-import { TODAY, expectValid, people, size, spread, unit, year } from "./planner-helpers";
+import { TODAY, expectValid, longestRun, people, size, spread, unit, year } from "./planner-helpers";
 
 const sound = unit("sound", size(5, 6, 4, 4));
 const team = people(14, (i) => (i === 0 ? { shifts: ["morning"] } : {}));
@@ -15,11 +15,17 @@ const spreadOf = (ids: string[], all: string[]) => {
 };
 
 describe("a Sound team of 14 with four operators", () => {
-  it("fills every crew and stays equal", () => {
+  // p0 only does mornings and would need about 38 to match the rest. The limit
+  // is about every other week, so p0 is compared with that instead.
+  it("fills every crew and is as equal as rest allows", () => {
     expectValid(plan, team);
     expect(findProblems(plan, [sound], team, TODAY)).toEqual([]);
     expect(spread(plan, [sound], team, "overnight")).toBeLessThanOrEqual(1);
-    expect(spread(plan, [sound], team, "morning")).toBeLessThanOrEqual(1);
+    const { entries } = buildBalance(plan, [sound], team, TODAY).find((b) => b.view === "total")!;
+    const totals = entries.filter((e) => e.member.id !== "p0").map((e) => e.total);
+    expect(Math.max(...totals) - Math.min(...totals)).toBeLessThanOrEqual(1);
+    expect(entries.find((e) => e.member.id === "p0")!.total).toBeGreaterThanOrEqual(26);
+    expect(longestRun(plan, team[0], "morning")).toBeLessThanOrEqual(2);
   });
 
   it("always has one cable lead at setup and one at setdown, shared around", () => {

@@ -1,7 +1,7 @@
 import type { Balance } from "./planner";
 import { cableLead, POSITIONS, SESSIONS } from "./duties";
 import { isShiftOff } from "./planner";
-import { fmt, SHIFT_LABEL, SHIFT_TASK, serviceDay, shiftDate } from "./format";
+import { fmt, SHIFT_TASK, serviceDay, shiftDate, VIEW_LABEL } from "./format";
 import { SHIFTS, type Member, type Service, type Unit } from "./types";
 
 export async function downloadPlanPdf(
@@ -79,7 +79,7 @@ export function balanceCsv(balances: Balance[]): string {
     ["Unit", "Shift", "Name", "Served", "Upcoming", "Missed", "Total"],
     ...balances.flatMap((b) =>
       b.entries.map((e) => [
-        b.unit.label, SHIFT_LABEL[b.shift], e.member.name, e.served, e.upcoming, e.missed, e.total,
+        b.unit.label, VIEW_LABEL[b.view], e.member.name, e.served, e.upcoming, e.missed, e.total,
       ]),
     ),
   ]

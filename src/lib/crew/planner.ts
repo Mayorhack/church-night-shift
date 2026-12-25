@@ -5,6 +5,8 @@ import { assignDuties } from "./duties";
 
 const iso = (d: Date) => format(d, "yyyy-MM-dd");
 const EPS = 1e-9;
+/** How far behind, in shifts, someone must be to serve the week after, or before, their other shift. */
+const NEAR_COST = { after: 0.5, before: 0.2 };
 
 /** Only separates people who are otherwise level. */
 const TIE_BREAK_GENDER: Record<Shift, Gender> = {
@@ -166,6 +168,16 @@ export function planYear(
       }
     }
 
+    /** Totals in the plan as it was, to tell new gaps from ones already there. */
+    const original = new Map<string, number>(members.map((m) => [m.id, 0]));
+    for (const s of current) {
+      for (const c of s.crew) {
+        if (!c.attended || !original.has(c.memberId)) continue;
+        if (c.shift === shift || shift === "morning")
+          original.set(c.memberId, original.get(c.memberId)! + 1);
+      }
+    }
+
     const add = (i: number, unitId: string, id: string) => {
       services[i].crew.push({
         memberId: id,
@@ -243,7 +255,7 @@ export function planYear(
     };
 
     // ── Fill ────────────────────────────────────────────────────────────────
-    const deviationFor = new Map(
+    const deviationFor = new Map<string, (id: string, i: number) => number>(
       activeUnits.map((unit) => {
         const slots = services.reduce((n, s) => {
           if (isShiftOff(s, shift)) return n;
@@ -267,19 +279,26 @@ export function planYear(
           s.crew.filter((c) => c.unitId === unit.id && c.shift === shift)
             .length;
         const other = (id: string) => s.crew.find((c) => c.memberId === id);
-        const otherShiftBefore = (id: string) =>
+        /** The other shift in the week before or after also costs rest. */
+        const otherShiftIn = (k: number, id: string) =>
           Number(
-            i > 0 &&
-              services[i - 1].crew.some(
-                (c) => c.memberId === id && c.shift !== shift,
-              ),
+            services[k]?.crew.some(
+              (c) => c.memberId === id && c.shift !== shift,
+            ) ?? false,
           );
+        const near = new Map(
+          members.map((m) => [
+            m.id,
+            otherShiftIn(i - 1, m.id) * NEAR_COST.after +
+              otherShiftIn(i + 1, m.id) * NEAR_COST.before,
+          ]),
+        );
         const rank = (a: Member, b: Member) => {
-          const gap = dev(a.id, i) - dev(b.id, i);
+          const gap =
+            dev(a.id, i) + near.get(a.id)! - dev(b.id, i) - near.get(b.id)!;
           if (Math.abs(gap) > EPS) return gap;
           const preferred = TIE_BREAK_GENDER[shift];
           return (
-            otherShiftBefore(a.id) - otherShiftBefore(b.id) ||
             Number(b.gender === preferred) - Number(a.gender === preferred) ||
             hash(s.date + a.id) - hash(s.date + b.id)
           );
@@ -448,6 +467,51 @@ export function planYear(
         return true;
       };
 
+      /**
+       * For when everyone who could help is already serving every other week:
+       * someone in between gives a service to `to` first, which frees them to
+       * take one from `from`.
+       */
+      const exchange = (
+        from: Member,
+        to: Member,
+        allowBackToBack: boolean,
+        earliest: number,
+      ) => {
+        for (const via of pool) {
+          if (via === from || via === to) continue;
+          for (const i of [...worked.get(via.id)!]) {
+            const s = services[i];
+            if (
+              i < earliest ||
+              isFrozen(s, today) ||
+              !able.get(to.id)![i] ||
+              s.crew.some((c) => c.memberId === to.id) ||
+              !s.crew.some(
+                (c) => c.memberId === via.id && c.unitId === unit.id,
+              )
+            )
+              continue;
+            const run = runLength(to.id, i);
+            if (run > (allowBackToBack ? 2 : 1)) continue;
+            handOver(i, via, to);
+            const k = findHandover(from, via, allowBackToBack, earliest);
+            if (k >= 0) {
+              handOver(k, from, via);
+              return true;
+            }
+            handOver(i, to, via);
+          }
+        }
+        return false;
+      };
+
+      const level = levelFor(pool, slots);
+      const gapBefore = (a: Member, b: Member) =>
+        original.get(a.id)! -
+        original.get(b.id)! -
+        level * (share.get(a.id)! - share.get(b.id)!);
+
       const improve = (): boolean => {
         const pairs = pool
           .flatMap((a) =>
@@ -457,20 +521,34 @@ export function planYear(
           .sort((x, y) => y.gap - x.gap);
         if (pairs.length === 0) return false;
         routes.clear();
-        const starts = firstChange > 0 ? [firstChange, 0] : [0];
+        // Dates before the change only move to fix a gap the change made.
+        const steps: [number, typeof pairs][] =
+          firstChange > 0
+            ? [
+                [firstChange, pairs],
+                [0, pairs.filter((p) => p.gap > gapBefore(p.a, p.b) + EPS)],
+              ]
+            : [[0, pairs]];
 
-        for (const earliest of starts) {
-          for (const { a, b } of pairs) {
+        for (const [earliest, uneven] of steps) {
+          for (const { a, b } of uneven) {
             if (passAlong(a, b, earliest)) return true;
           }
         }
         // Equal serving comes first, so accept two weeks running (never three).
-        for (const earliest of starts) {
-          for (const { a, b } of pairs) {
+        for (const [earliest, uneven] of steps) {
+          for (const { a, b } of uneven) {
             const i = findHandover(a, b, true, earliest);
             if (i >= 0) {
               handOver(i, a, b);
               return true;
+            }
+          }
+        }
+        for (const allowBackToBack of [false, true]) {
+          for (const [earliest, uneven] of steps) {
+            for (const { a, b } of uneven) {
+              if (exchange(a, b, allowBackToBack, earliest)) return true;
             }
           }
         }
@@ -483,9 +561,9 @@ export function planYear(
 
   // Same people in a different order is not a change.
   const changed = new Set(diffPlans(current, services).map((c) => c.service.id));
-  const original = new Map(current.map((s) => [s.id, s]));
+  const byId = new Map(current.map((s) => [s.id, s]));
   return assignDuties(
-    services.map((s) => (changed.has(s.id) ? s : (original.get(s.id) ?? s))),
+    services.map((s) => (changed.has(s.id) ? s : (byId.get(s.id) ?? s))),
     units,
     today,
   );
