@@ -1,6 +1,6 @@
+import { ChevronDown } from "lucide-react";
 import * as React from "react";
 import * as AccordionPrimitive from "@radix-ui/react-accordion";
-import { ArrowDown } from "iconsax-react";
 
 import { cn } from "@/lib/utils";
 

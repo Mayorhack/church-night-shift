@@ -1,146 +1,89 @@
-import { useState } from "react";
-import { NavLink } from "react-router-dom";
-import {
-  Home,
-  People,
-  Calendar,
-  Chart2,
-  User,
-  Clipboard,
-  Setting2,
-  HambergerMenu,
-  CloseCircle,
-} from "iconsax-react";
-import { cn } from "@/lib/utils";
-import { useAuth } from "@/contexts/AuthContext";
-import { supabase } from "@/lib/supabase";
+import { Suspense } from "react";
+import { Navigate, Outlet } from "react-router-dom";
+import { CalendarDays, House, LogOut, Scale, SlidersHorizontal, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Empty, Loading } from "@/components/crew/bits";
+import { CrewProvider, useCrew } from "@/contexts/CrewContext";
+import { useAuth } from "@/contexts/AuthContext";
+import { IS_DEMO } from "@/lib/crew/api";
+import { supabase } from "@/lib/supabase";
+import { NavShell } from "./NavShell";
 
-const links = [
-  { to: "/", label: "Dashboard", icon: Home },
-  { to: "/roster", label: "Team Roster", icon: People },
-  { to: "/units", label: "Units", icon: Setting2 },
-  { to: "/schedule", label: "Schedule", icon: Calendar },
-  { to: "/report", label: "Report", icon: Chart2 },
-  { to: "/volunteer-schedule", label: "Volunteer Schedules", icon: User },
+const items = [
+  { to: "/", label: "Home", icon: House },
+  { to: "/schedule", label: "Schedule", icon: CalendarDays },
+  { to: "/team", label: "Team", icon: Users },
+  { to: "/balance", label: "Balance", icon: Scale },
+  { to: "/units", label: "Units", icon: SlidersHorizontal },
 ];
 
-export function AppLayout({
-  children,
-}: Readonly<{ children: React.ReactNode }>) {
-  const { session } = useAuth();
-  const [mobileOpen, setMobileOpen] = useState(false);
-
+export function AppLayout() {
+  const { signedIn, loading } = useAuth();
+  if (loading) return <Loading />;
+  if (!signedIn) return <Navigate to="/login" replace />;
   return (
-    <div className="min-h-screen flex flex-col">
-      <header className="border-b bg-card">
-        <div className="container flex items-center h-16 gap-4">
-          <div className="flex items-center gap-2 shrink-0">
-            <Clipboard className="h-6 w-6 text-primary" />
-            <h1 className="text-lg font-bold text-foreground hidden sm:block">
-              Church Crew Scheduler
-            </h1>
-            <h1 className="text-base font-bold text-foreground sm:hidden">
-              Crew Scheduler
-            </h1>
-          </div>
-          {/* Desktop nav */}
-          <nav className="hidden lg:flex gap-1 flex-1">
-            {links.map(({ to, label, icon: Icon }) => (
-              <NavLink
-                key={to}
-                to={to}
-                end={to === "/"}
-                className={({ isActive }) =>
-                  cn(
-                    "flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium transition-colors",
-                    isActive
-                      ? "bg-primary text-primary-foreground"
-                      : "text-muted-foreground hover:bg-secondary hover:text-secondary-foreground",
-                  )
-                }
-              >
-                <Icon className="h-4 w-4" />
-                {label}
-              </NavLink>
+    <CrewProvider>
+      <Shell />
+    </CrewProvider>
+  );
+}
+
+function Shell() {
+  const { isAdmin, email } = useAuth();
+  const { year, years, setYear, loading, error, refresh } = useCrew();
+  return (
+    <NavShell
+      items={items}
+      right={
+        <>
+          <select
+            aria-label="Year"
+            value={year}
+            onChange={(e) => setYear(Number(e.target.value))}
+            className="h-11 rounded-full border border-white/30 bg-night px-3 text-base font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dawn"
+          >
+            {years.map((y) => (
+              <option key={y}>{y}</option>
             ))}
-          </nav>
-          <div className="flex items-center gap-3 shrink-0 ml-auto">
-            {session?.user.email && (
-              <span className="text-xs text-muted-foreground hidden md:block">
-                {session.user.email}
-              </span>
-            )}
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => supabase.auth.signOut()}
-              className="hidden sm:inline-flex"
-            >
-              Sign Out
-            </Button>
-            {/* Mobile hamburger */}
+          </select>
+          {!IS_DEMO && (
             <Button
               variant="ghost"
               size="icon"
-              className="lg:hidden"
-              onClick={() => setMobileOpen((o) => !o)}
-              aria-label="Toggle menu"
+              className="h-11 w-11 hover:bg-white/10 hover:text-white"
+              aria-label={`Sign out ${email ?? ""}`}
+              onClick={() => supabase.auth.signOut()}
             >
-              {mobileOpen ? (
-                <CloseCircle className="h-5 w-5" />
-              ) : (
-                <HambergerMenu className="h-5 w-5" />
-              )}
+              <LogOut className="h-5 w-5" />
             </Button>
-          </div>
-        </div>
-
-        {/* Mobile nav drawer */}
-        {mobileOpen && (
-          <div className="lg:hidden border-t bg-card">
-            <nav className="container flex flex-col gap-1 py-3">
-              {links.map(({ to, label, icon: Icon }) => (
-                <NavLink
-                  key={to}
-                  to={to}
-                  end={to === "/"}
-                  onClick={() => setMobileOpen(false)}
-                  className={({ isActive }) =>
-                    cn(
-                      "flex items-center gap-3 px-4 py-3 rounded-md text-sm font-medium transition-colors",
-                      isActive
-                        ? "bg-primary text-primary-foreground"
-                        : "text-muted-foreground hover:bg-secondary hover:text-secondary-foreground",
-                    )
-                  }
-                >
-                  <Icon className="h-4 w-4 shrink-0" />
-                  {label}
-                </NavLink>
-              ))}
-              <div className="border-t pt-3 mt-1 flex items-center justify-between px-4">
-                {session?.user.email && (
-                  <span className="text-xs text-muted-foreground truncate mr-3">
-                    {session.user.email}
-                  </span>
-                )}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    supabase.auth.signOut();
-                    setMobileOpen(false);
-                  }}
-                >
-                  Sign Out
-                </Button>
-              </div>
-            </nav>
-          </div>
-        )}
-      </header>
-      <main className="flex-1 container py-6 sm:py-8">{children}</main>
-    </div>
+          )}
+        </>
+      }
+    >
+      {IS_DEMO && (
+        <p className="mb-4 rounded-xl bg-dawn-soft px-4 py-2.5 text-sm font-semibold text-dawn-strong">
+          Demo with a made-up team. Nothing here touches your real schedule.
+        </p>
+      )}
+      {!isAdmin && (
+        <p className="mb-4 rounded-xl bg-secondary px-4 py-2.5 text-sm">
+          You can look around, but only admins can make changes.
+        </p>
+      )}
+      {error ? (
+        <Empty title="The schedule could not be loaded">
+          <p>Check your connection and try again.</p>
+          <Button className="mt-4 h-11" onClick={() => refresh()}>
+            Try again
+          </Button>
+        </Empty>
+      ) : loading ? (
+        <Loading />
+      ) : (
+        <Suspense fallback={<Loading />}>
+          <Outlet />
+        </Suspense>
+      )}
+    </NavShell>
   );
 }

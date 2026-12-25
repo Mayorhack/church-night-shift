@@ -1,5 +1,5 @@
+import { ChevronLeft, ChevronRight, MoreHorizontal } from "lucide-react";
 import * as React from "react";
-import { ArrowLeft, ArrowRight, MoreCircle } from "iconsax-react";
 
 import { cn } from "@/lib/utils";
 import { ButtonProps, buttonVariants } from "@/components/ui/button";

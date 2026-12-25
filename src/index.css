@@ -1,39 +1,39 @@
-@import url("https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400..800;1,400..800&family=Mulish:ital,wght@0,200..1000;1,200..1000&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Mulish:wght@400..900&display=swap");
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
   :root {
-    --background: 210 40% 98%;
-    --foreground: 210 40% 12%;
+    --background: 228 33% 97%;
+    --foreground: 230 38% 15%;
 
-    --card: 210 35% 96%;
-    --card-foreground: 210 40% 12%;
+    --card: 0 0% 100%;
+    --card-foreground: 230 38% 15%;
 
-    --popover: 210 40% 98%;
-    --popover-foreground: 210 40% 12%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 230 38% 15%;
 
-    --primary: 210 70% 48%;
-    --primary-foreground: 210 40% 98%;
+    --primary: 232 48% 42%;
+    --primary-foreground: 0 0% 100%;
 
-    --secondary: 210 25% 90%;
-    --secondary-foreground: 210 40% 18%;
+    --secondary: 230 28% 92%;
+    --secondary-foreground: 230 38% 22%;
 
-    --muted: 210 20% 92%;
-    --muted-foreground: 210 15% 45%;
+    --muted: 230 24% 93%;
+    --muted-foreground: 230 14% 40%;
 
-    --accent: 200 85% 50%;
-    --accent-foreground: 210 40% 12%;
+    --accent: 230 30% 92%;
+    --accent-foreground: 230 38% 18%;
 
-    --destructive: 0 65% 50%;
+    --destructive: 355 65% 44%;
     --destructive-foreground: 210 40% 98%;
 
-    --border: 210 20% 85%;
-    --input: 210 20% 85%;
-    --ring: 210 70% 48%;
+    --border: 230 20% 87%;
+    --input: 230 16% 74%;
+    --ring: 232 48% 42%;
 
-    --radius: 0.5rem;
+    --radius: 0.75rem;
 
     --sidebar-background: 210 35% 96%;
     --sidebar-foreground: 210 40% 18%;
@@ -44,10 +44,17 @@
     --sidebar-border: 210 20% 85%;
     --sidebar-ring: 210 70% 48%;
 
-    --success: 145 50% 38%;
+    --success: 152 60% 28%;
     --success-foreground: 35 30% 97%;
     --warning: 38 90% 55%;
     --warning-foreground: 25 30% 12%;
+
+    /* Overnight is indigo and morning is amber, everywhere in the app. */
+    --night: 232 44% 19%;
+    --night-soft: 232 48% 94%;
+    --dawn: 36 92% 54%;
+    --dawn-soft: 40 92% 91%;
+    --dawn-strong: 28 80% 30%;
   }
 
   .dark {
@@ -107,8 +114,23 @@
 
   h1,
   h2,
-  h3,
-  h4 {
-    font-family: "Mulish", serif;
+  h3 {
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+
+  button,
+  a,
+  label {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }

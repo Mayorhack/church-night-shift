@@ -1,5 +1,5 @@
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import * as React from "react";
-import { ArrowLeft, ArrowRight } from "iconsax-react";
 import { DayPicker } from "react-day-picker";
 
 import { cn } from "@/lib/utils";

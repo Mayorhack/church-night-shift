@@ -66,6 +66,15 @@ export default {
           DEFAULT: "hsl(var(--success))",
           foreground: "hsl(var(--success-foreground))",
         },
+        night: {
+          DEFAULT: "hsl(var(--night))",
+          soft: "hsl(var(--night-soft))",
+        },
+        dawn: {
+          DEFAULT: "hsl(var(--dawn))",
+          soft: "hsl(var(--dawn-soft))",
+          strong: "hsl(var(--dawn-strong))",
+        },
         warning: {
           DEFAULT: "hsl(var(--warning))",
           foreground: "hsl(var(--warning-foreground))",

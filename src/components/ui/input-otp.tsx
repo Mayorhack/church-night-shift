@@ -1,6 +1,6 @@
+import { Dot } from "lucide-react";
 import * as React from "react";
 import { OTPInput, OTPInputContext } from "input-otp";
-import { Circle } from "iconsax-react";
 
 import { cn } from "@/lib/utils";
 

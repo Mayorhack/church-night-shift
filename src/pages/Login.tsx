@@ -1,102 +1,60 @@
 import { useState } from "react";
 import { Link, Navigate } from "react-router-dom";
-import { supabase } from "@/lib/supabase";
-import { useAuth } from "@/contexts/AuthContext";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { Moon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Clipboard } from "iconsax-react";
-import { toast } from "sonner";
+import { Input } from "@/components/ui/input";
+import { useAuth } from "@/contexts/AuthContext";
+import { supabase } from "@/lib/supabase";
 
 export default function Login() {
-  const { session, loading } = useAuth();
+  const { signedIn } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
 
-  if (!loading && session) {
-    return <Navigate to="/" replace />;
-  }
+  if (signedIn) return <Navigate to="/" replace />;
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
+    setError("");
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
     setSubmitting(false);
-    if (error) {
-      toast.error(error.message);
-    }
-    // On success the AuthContext updates session and ProtectedRoute redirects
+    if (error) setError(error.message);
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4">
-      <div className="w-full max-w-sm space-y-6">
-        {/* Branding */}
-        <div className="flex flex-col items-center gap-3 text-center">
-          <div className="rounded-full bg-primary/10 p-4">
-            <Clipboard className="h-8 w-8 text-primary" />
-          </div>
-          <h1 className="text-2xl font-bold text-foreground">
-            Church Crew Scheduler
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Sign in to manage the crew schedule
-          </p>
-        </div>
-
-        {/* Login card */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">Admin Sign In</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  placeholder="admin@example.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  autoComplete="email"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="password">Password</Label>
-                <Input
-                  id="password"
-                  type="password"
-                  placeholder="••••••••"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  autoComplete="current-password"
-                />
-              </div>
-              <Button type="submit" className="w-full" disabled={submitting}>
-                {submitting ? "Signing in…" : "Sign In"}
-              </Button>
-            </form>
-          </CardContent>
-        </Card>
-
-        {/* Volunteer link */}
-        <p className="text-center text-xs text-muted-foreground">
-          Are you a volunteer?{" "}
-          <Link
-            to="/public/schedule"
-            className="underline hover:text-foreground transition-colors"
-          >
-            View the schedule
-          </Link>
-        </p>
+    <div className="flex min-h-dvh flex-col bg-night">
+      <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-end px-6 pb-8 pt-16 text-white sm:flex-none">
+        <Moon className="h-10 w-10 fill-dawn text-dawn" aria-hidden />
+        <h1 className="mt-4 text-4xl font-black">Night Shift</h1>
+        <p className="mt-2 text-white/80">The crew schedule for overnight and morning services.</p>
+      </div>
+      <div className="rounded-t-3xl bg-background px-6 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-8 sm:mx-auto sm:w-full sm:max-w-sm sm:rounded-3xl">
+        <form onSubmit={submit} className="mx-auto max-w-sm space-y-4">
+          {error && (
+            <p role="alert" className="rounded-xl bg-destructive px-4 py-3 text-sm font-semibold text-destructive-foreground">
+              {error}
+            </p>
+          )}
+          <label className="block space-y-2 text-sm font-bold">
+            Email
+            <Input type="email" className="h-12 rounded-xl bg-card" value={email} required
+              autoComplete="email" onChange={(e) => setEmail(e.target.value)} />
+          </label>
+          <label className="block space-y-2 text-sm font-bold">
+            Password
+            <Input type="password" className="h-12 rounded-xl bg-card" value={password} required
+              autoComplete="current-password" onChange={(e) => setPassword(e.target.value)} />
+          </label>
+          <Button type="submit" className="h-12 w-full" disabled={submitting}>
+            {submitting ? "Signing in…" : "Sign in as admin"}
+          </Button>
+          <Button asChild variant="outline" className="h-12 w-full">
+            <Link to="/public/my-shifts">I'm on the crew, show my shifts</Link>
+          </Button>
+        </form>
       </div>
     </div>
   );
